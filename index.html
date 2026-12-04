@@ -632,6 +632,17 @@
       document.getElementById("prevStoryBtn").textContent = t.prevBtn;
       document.getElementById("nextStoryBtn").textContent = t.nextBtn;
       document.getElementById("modalCopyBtn").textContent = t.modalCopyBtn;
+      const isEnglish = state.lang === "en";
+      document.getElementById("syncModalTitle").textContent = isEnglish ? "Automatic updates on GitHub Pages via Google Sheets" : "التحديث التلقائي على GitHub Pages عبر Google Sheet";
+      document.getElementById("syncModalDesc").textContent = isEnglish
+        ? "When this file is published on GitHub Pages as index.html, it can automatically load new stories from the published Google Sheet CSV."
+        : "عند رفع هذا الملف على GitHub Pages كـ index.html، يجلب تلقائياً القصص الجديدة من رابط CSV المنشور لـ Google Sheet.";
+      document.getElementById("clearSyncBtn").textContent = isEnglish ? "Clear URL" : "مسح الرابط";
+      document.getElementById("saveSyncBtn").textContent = isEnglish ? "Save & Sync" : "حفظ ومزامنة";
+      document.getElementById("motionPrevBtn").textContent = isEnglish ? "Previous" : "السابق";
+      document.getElementById("motionNextBtn").textContent = isEnglish ? "Next" : "التالي";
+      document.getElementById("motionRestartBtn").textContent = isEnglish ? "Restart" : "إعادة";
+      updatePlayBtnLabel();
       render();
       const storyModal = document.getElementById("storyModal");
       if (storyModal && !storyModal.classList.contains("hidden")) openModal(state.activeModalIndex);
@@ -814,15 +825,15 @@
     }
 
     function exportCanvaCsv() {
-      const headers = ["ID", "Title_AR", "Title_EN", "Type", "Timing", "Skills", "Core_Principle_AR", "Core_Principle_EN", "Story_AR", "Story_EN", "Guide_AR", "Debrief_AR"];
+      const headers = ["ID", "Title_AR", "Title_EN", "Type", "Timing", "Skills_Selected_Language", "Core_Principle_AR", "Core_Principle_EN", "Story_AR", "Story_EN", "Guide_AR", "Debrief_AR", "Guide_EN", "Debrief_EN"];
       const esc = v => `"${String(v || "").replace(/"/g, '""')}"`;
       const rows = [headers.join(",")];
       state.filtered.forEach(s => {
         rows.push([
           s.id, esc(s.titleAr), esc(s.titleEn), esc(s.type),
-          esc(s.timing), esc(s.skills.join(" • ")), esc(s.corePrinciple),
-          esc(s.corePrincipleEn || s.corePrinciple), esc(s.story), esc(s.storyEn || s.story),
-          esc(s.guideAr || ""), esc(s.debriefAr || "")
+          esc(s.timing), esc(displaySkills(s.skills).join(" • ")), esc(s.corePrinciple),
+          esc(s.corePrincipleEn), esc(s.story), esc(s.storyEn),
+          esc(s.guideAr || ""), esc(s.debriefAr || ""), esc(s.guideEn || ""), esc(s.debriefEn || "")
         ].join(","));
       });
       const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
