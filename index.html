@@ -470,10 +470,10 @@
 
     function getMotionScenes(s) {
       const isEn = state.lang === "en";
-      const body = (isEn ? (s.storyEn || s.story) : s.story).split(/\n+/).filter(Boolean);
+      const body = (isEn ? s.storyEn : s.story).split(/\n+/).filter(Boolean);
       const p1 = body[0] || "";
       const pLast = body[body.length - 1] || p1;
-      const prin = isEn ? (s.corePrincipleEn || s.corePrinciple) : s.corePrinciple;
+      const prin = isEn ? s.corePrincipleEn : s.corePrinciple;
       const title = isEn ? s.titleEn : s.titleAr;
       return [
         {
@@ -590,11 +590,12 @@
 
     function formatSlideText(s) {
       const isEn = state.lang === "en";
-      const title = isEn ? `${s.titleEn} (${s.titleAr})` : `${s.titleAr} (${s.titleEn})`;
-      const body = isEn ? (s.storyEn || s.story) : s.story;
-      const prin = isEn ? (s.corePrincipleEn || s.corePrinciple) : s.corePrinciple;
-      const guide = isEn ? (s.guideEn || s.guideAr) : (s.guideAr || s.guideEn);
-      return `${title}\n${typeLabels[state.lang][s.type] || s.type} | ${s.timing}\n${s.skills.join(" • ")}\n\n${body}\n\n${i18n[state.lang].principleLbl}: ${prin}\n\n${i18n[state.lang].guideLbl}:\n${guide}`;
+      const title = isEn ? s.titleEn : s.titleAr;
+      const body = isEn ? s.storyEn : s.story;
+      const prin = isEn ? s.corePrincipleEn : s.corePrinciple;
+      const guide = isEn ? s.guideEn : s.guideAr;
+      const debrief = isEn ? s.debriefEn : s.debriefAr;
+      return `${title}\n${typeLabels[state.lang][s.type] || s.type} | ${s.timing}\n${displaySkills(s.skills).join(" • ")}\n\n${body}\n\n${i18n[state.lang].principleLbl}: ${prin}\n\n${i18n[state.lang].guideLbl}:\n${guide}\n\n${i18n[state.lang].debriefLbl}:\n${debrief}`;
     }
 
     function applyLanguage() {
@@ -632,6 +633,8 @@
       document.getElementById("nextStoryBtn").textContent = t.nextBtn;
       document.getElementById("modalCopyBtn").textContent = t.modalCopyBtn;
       render();
+      const storyModal = document.getElementById("storyModal");
+      if (storyModal && !storyModal.classList.contains("hidden")) openModal(state.activeModalIndex);
     }
 
     // Manually curated story membership: a story appears only under skills it genuinely demonstrates.
@@ -683,7 +686,7 @@
         if (state.type !== "all" && s.type !== state.type) return false;
         if (!matchesSkill(s, state.skill)) return false;
         if (q) {
-          const hay = `${s.titleAr} ${s.titleEn} ${s.skills.join(" ")} ${s.story} ${s.storyEn || ""} ${s.corePrinciple} ${s.corePrincipleEn || ""}`.toLowerCase();
+          const hay = `${s.titleAr} ${s.titleEn} ${s.skills.join(" ")} ${displaySkills(s.skills).join(" ")} ${s.story} ${s.storyEn} ${s.corePrinciple} ${s.corePrincipleEn}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -726,9 +729,9 @@
         tableEl.classList.add("hidden");
         cardsEl.innerHTML = state.filtered.map((s, idx) => {
           const primaryTitle = isEn ? s.titleEn : s.titleAr;
-          const secondaryTitle = isEn ? s.titleAr : s.titleEn;
-          const fullBody = isEn ? (s.storyEn || s.story) : s.story;
-          const principle = isEn ? (s.corePrincipleEn || s.corePrinciple) : s.corePrinciple;
+          const secondaryTitle = isEn ? "" : s.titleEn;
+          const fullBody = isEn ? s.storyEn : s.story;
+          const principle = isEn ? s.corePrincipleEn : s.corePrinciple;
           return `
           <article class="story-card bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between overflow-hidden">
             <div class="p-6 space-y-3.5">
@@ -770,7 +773,7 @@
             <td class="py-3 px-4 font-bold text-blue-700">${String(s.id).padStart(2, "0")}</td>
             <td class="py-3 px-4">
               <div class="font-bold text-slate-900">${isEn ? s.titleEn : s.titleAr}</div>
-              <div class="text-xs text-slate-500">${isEn ? s.titleAr : s.titleEn}</div>
+              <div class="text-xs text-slate-500">${isEn ? "" : s.titleEn}</div>
             </td>
             <td class="py-3 px-4 text-slate-700">${typeLabels[state.lang][s.type] || s.type}</td>
             <td class="py-3 px-4"><span class="text-xs font-bold px-2 py-0.5 rounded-full border ${timingBadgeClass[s.timing] || ''}">${s.timing}</span></td>
@@ -792,16 +795,16 @@
       document.getElementById("modalBadge").textContent = `#${String(s.id).padStart(2, "0")} · ${typeLabels[state.lang][s.type] || s.type}`;
       document.getElementById("modalTiming").textContent = s.timing;
       document.getElementById("modalTitleAr").textContent = isEn ? s.titleEn : s.titleAr;
-      document.getElementById("modalTitleEn").textContent = isEn ? s.titleAr : s.titleEn;
+      document.getElementById("modalTitleEn").textContent = isEn ? "" : s.titleEn;
       document.getElementById("modalSkills").innerHTML = displaySkills(s.skills).map(sk => `<span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">${sk}</span>`).join("");
-      document.getElementById("modalStory").textContent = isEn ? (s.storyEn || s.story) : s.story;
-      document.getElementById("modalPrinciple").textContent = isEn ? (s.corePrincipleEn || s.corePrinciple) : s.corePrinciple;
+      document.getElementById("modalStory").textContent = isEn ? s.storyEn : s.story;
+      document.getElementById("modalPrinciple").textContent = isEn ? s.corePrincipleEn : s.corePrinciple;
 
-      const guideText = isEn ? (s.guideEn || s.guideAr) : (s.guideAr || s.guideEn);
+      const guideText = isEn ? s.guideEn : s.guideAr;
       document.getElementById("modalGuide").textContent = guideText || "";
       document.getElementById("modalGuideWrap").classList.toggle("hidden", !guideText);
 
-      const debriefText = s.debriefAr || "";
+      const debriefText = isEn ? s.debriefEn : (s.debriefAr || "");
       document.getElementById("modalDebrief").textContent = debriefText;
       document.getElementById("modalDebriefWrap").classList.toggle("hidden", !debriefText);
 
@@ -898,6 +901,7 @@
             storyEn: preferDetailedNarrative(existing.storyEn, cols[idxOf("story_en")]),
             guideAr: cols[idxOf("guide_ar")] || existing.guideAr || "",
             guideEn: existing.guideEn || "",
+            debriefEn: existing.debriefEn || "",
             debriefAr: cols[idxOf("debrief_ar")] || existing.debriefAr || ""
           };
           if (!item.skills.length && existing.skills) item.skills = existing.skills;
