@@ -643,6 +643,7 @@
       document.getElementById("motionNextBtn").textContent = isEnglish ? "Next" : "التالي";
       document.getElementById("motionRestartBtn").textContent = isEnglish ? "Restart" : "إعادة";
       updatePlayBtnLabel();
+      if (motionState.story) renderMotionScene();
       render();
       const storyModal = document.getElementById("storyModal");
       if (storyModal && !storyModal.classList.contains("hidden")) openModal(state.activeModalIndex);
