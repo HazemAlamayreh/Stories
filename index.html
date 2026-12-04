@@ -849,6 +849,15 @@
       return rows;
     }
 
+    function preferDetailedNarrative(existingText, incomingText) {
+      const current = String(existingText || "").trim();
+      const incoming = String(incomingText || "").trim();
+      if (!incoming) return current;
+      // Do not let an older, much shorter Sheet summary replace a curated long-form story.
+      if (current.length >= 1000 && incoming.length < current.length * 0.7) return current;
+      return incoming;
+    }
+
     async function trySyncSheet(csvUrl, silent = false) {
       const targetUrl = (csvUrl || "").trim();
       if (!targetUrl || !targetUrl.startsWith("https://")) return;
@@ -876,8 +885,8 @@
             skills: String(cols[idxOf("skills")] || "").split(/[•,]/).map(x => x.trim()).filter(Boolean),
             corePrinciple: cols[idxOf("core_principle_ar")] || existing.corePrinciple || "",
             corePrincipleEn: cols[idxOf("core_principle_en")] || existing.corePrincipleEn || "",
-            story: cols[idxOf("story_ar")] || existing.story || "",
-            storyEn: cols[idxOf("story_en")] || existing.storyEn || "",
+            story: preferDetailedNarrative(existing.story, cols[idxOf("story_ar")]),
+            storyEn: preferDetailedNarrative(existing.storyEn, cols[idxOf("story_en")]),
             guideAr: cols[idxOf("guide_ar")] || existing.guideAr || "",
             guideEn: existing.guideEn || "",
             debriefAr: cols[idxOf("debrief_ar")] || existing.debriefAr || ""
