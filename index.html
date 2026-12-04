@@ -905,7 +905,7 @@
       // Keep the curated three-paragraph story if the Sheet contains only a one-paragraph summary.
       if (currentParagraphCount >= 3) {
         if (incomingParagraphCount < 3) return current;
-        if (incoming.length < current.length * 0.9) return current;
+        if (incoming.length < current.length * 1.1) return current;
         return incoming;
       }
 
