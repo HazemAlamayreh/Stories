@@ -766,7 +766,7 @@
               <div class="flex flex-wrap gap-1.5">
                 ${displaySkills(s.skills).map(sk => `<span class="text-xs px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">${sk}</span>`).join("")}
               </div>
-              <div class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${fullBody}</div>
+              <div class="text-sm text-slate-800 leading-relaxed flex flex-col gap-3">${renderStoryParagraphs(fullBody)}</div>
               <div class="border-s-4 border-blue-600 ps-3 py-2 bg-blue-50/70 rounded-lg">
                 <p class="text-xs font-bold text-slate-900 leading-relaxed">${principle}</p>
               </div>
@@ -809,7 +809,7 @@
       document.getElementById("modalTitleAr").textContent = isEn ? s.titleEn : s.titleAr;
       document.getElementById("modalTitleEn").textContent = isEn ? "" : s.titleEn;
       document.getElementById("modalSkills").innerHTML = displaySkills(s.skills).map(sk => `<span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">${sk}</span>`).join("");
-      document.getElementById("modalStory").textContent = isEn ? s.storyEn : s.story;
+      document.getElementById("modalStory").innerHTML = renderStoryParagraphs(isEn ? s.storyEn : s.story);
       document.getElementById("modalPrinciple").textContent = isEn ? s.corePrincipleEn : s.corePrinciple;
 
       const guideText = isEn ? s.guideEn : s.guideAr;
@@ -873,13 +873,45 @@
       return rows;
     }
 
+    function splitStoryParagraphs(text) {
+      const normalized = String(text || "").replace(/\r\n?/g, "\n").trim();
+      if (!normalized) return [];
+      return normalized.split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean);
+    }
+
+    function escapeStoryHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/\x27/g, "&#39;");
+    }
+
+    function renderStoryParagraphs(text) {
+      return splitStoryParagraphs(text)
+        .map(paragraph => '<p class="m-0">' + escapeStoryHtml(paragraph) + "</p>")
+        .join("");
+    }
+
     function preferDetailedNarrative(existingText, incomingText) {
-      const current = String(existingText || "").trim();
-      const incoming = String(incomingText || "").trim();
+      const current = String(existingText || "").replace(/\r\n?/g, "\n").trim();
+      const incoming = String(incomingText || "").replace(/\r\n?/g, "\n").trim();
       if (!incoming) return current;
-      // Do not let an older, much shorter Sheet summary replace a curated long-form story.
-      if (current.length >= 1000 && incoming.length < current.length * 0.7) return current;
-      return incoming;
+
+      const currentParagraphCount = splitStoryParagraphs(current).length;
+      const incomingParagraphCount = splitStoryParagraphs(incoming).length;
+
+      // Keep the curated three-paragraph story if the Sheet contains only a one-paragraph summary.
+      if (currentParagraphCount >= 3) {
+        if (incomingParagraphCount < 3) return current;
+        if (incoming.length < current.length * 0.9) return current;
+        return incoming;
+      }
+
+      // Accept an improved Sheet narrative only when it is complete and at least three paragraphs.
+      if (incomingParagraphCount >= 3 && incoming.length >= current.length) return incoming;
+      return current;
     }
 
     async function trySyncSheet(csvUrl, silent = false) {
@@ -900,6 +932,9 @@
           const id = Number(cols[idxOf("id")] || (59 + r));
           if (!id || Number.isNaN(id)) continue;
           const existing = byId.get(id) || {};
+          const incomingArabicStory = String(cols[idxOf("story_ar")] || "").trim();
+          const incomingEnglishStory = String(cols[idxOf("story_en")] || "").trim();
+          if (!existing.id && (splitStoryParagraphs(incomingArabicStory).length < 3 || splitStoryParagraphs(incomingEnglishStory).length < 3)) continue;
           const item = {
             id,
             titleAr: cols[idxOf("title_ar")] || existing.titleAr || "",
