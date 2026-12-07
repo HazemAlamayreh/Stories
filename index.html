@@ -406,6 +406,63 @@
       }
     };
 
+    // New stories are detected from Google Sheets when their IDs are not in the
+    // embedded collection. Their unread/read state is persisted per browser.
+    const BASE_STORY_IDS = new Set(STORIES.map(story => Number(story.id)));
+    const NEW_STORY_READ_IDS_KEY = "idevelop_stories_new_read_ids_v1";
+    const NEW_STORY_UNREAD_IDS_KEY = "idevelop_stories_new_unread_ids_v1";
+
+    function loadStoryIdSet(key) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || "[]");
+        return new Set(Array.isArray(saved) ? saved.map(Number).filter(Number.isSafeInteger) : []);
+      } catch (error) {
+        return new Set();
+      }
+    }
+
+    const readNewStoryIds = loadStoryIdSet(NEW_STORY_READ_IDS_KEY);
+    const unreadNewStoryIds = loadStoryIdSet(NEW_STORY_UNREAD_IDS_KEY);
+
+    function saveNewStoryReadState() {
+      try {
+        localStorage.setItem(NEW_STORY_READ_IDS_KEY, JSON.stringify([...readNewStoryIds]));
+        localStorage.setItem(NEW_STORY_UNREAD_IDS_KEY, JSON.stringify([...unreadNewStoryIds]));
+      } catch (error) {
+        // Keep the feature usable for this session if browser storage is unavailable.
+      }
+    }
+
+    function registerNewStories(stories) {
+      stories.forEach(story => {
+        const id = Number(story.id);
+        if (!Number.isSafeInteger(id) || BASE_STORY_IDS.has(id)) return;
+        if (readNewStoryIds.has(id)) unreadNewStoryIds.delete(id);
+        else unreadNewStoryIds.add(id);
+      });
+      saveNewStoryReadState();
+    }
+
+    function isUnreadNewStory(id) {
+      return unreadNewStoryIds.has(Number(id));
+    }
+
+    function sortStoriesWithNewFirst(stories) {
+      return stories.sort((a, b) =>
+        Number(isUnreadNewStory(b.id)) - Number(isUnreadNewStory(a.id)) ||
+        Number(a.id) - Number(b.id)
+      );
+    }
+
+    function markNewStoryAsRead(id) {
+      const numericId = Number(id);
+      if (!unreadNewStoryIds.has(numericId)) return false;
+      unreadNewStoryIds.delete(numericId);
+      readNewStoryIds.add(numericId);
+      saveNewStoryReadState();
+      return true;
+    }
+
     const state = {
       lang: "ar",
       search: "",
@@ -693,7 +750,7 @@
 
     function applyFilters() {
       const q = state.search.trim().toLowerCase();
-      state.filtered = state.stories.filter(s => {
+      state.filtered = sortStoriesWithNewFirst(state.stories.filter(s => {
         if (state.timing !== "all" && s.timing !== state.timing) return false;
         if (state.type !== "all" && s.type !== state.type) return false;
         if (!matchesSkill(s, state.skill)) return false;
@@ -702,7 +759,7 @@
           if (!hay.includes(q)) return false;
         }
         return true;
-      });
+      }));
       render();
     }
 
@@ -748,7 +805,10 @@
           <article class="story-card bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between overflow-hidden">
             <div class="p-6 space-y-3.5">
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-blue-700 tracking-wide">${String(s.id).padStart(2, "0")} / ${typeLabels[state.lang][s.type] || s.type}</span>
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-bold text-blue-700 tracking-wide">${String(s.id).padStart(2, "0")} / ${typeLabels[state.lang][s.type] || s.type}</span>
+                  ${isUnreadNewStory(s.id) ? '<span class="inline-flex items-center rounded-full bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 text-[10px] font-extrabold tracking-wide">NEW</span>' : ""}
+                </div>
                 <span class="font-bold px-2.5 py-0.5 rounded-full border ${timingBadgeClass[s.timing] || 'bg-slate-100 text-slate-800'}">${s.timing}</span>
               </div>
               <!-- Title-width Visual Memory Banner (no text overlap) -->
@@ -784,7 +844,10 @@
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4 font-bold text-blue-700">${String(s.id).padStart(2, "0")}</td>
             <td class="py-3 px-4">
-              <div class="font-bold text-slate-900">${isEn ? s.titleEn : s.titleAr}</div>
+              <div class="font-bold text-slate-900">
+                ${isEn ? s.titleEn : s.titleAr}
+                ${isUnreadNewStory(s.id) ? '<span class="inline-flex align-middle ms-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 text-[10px] font-extrabold tracking-wide">NEW</span>' : ""}
+              </div>
               <div class="text-xs text-slate-500">${isEn ? "" : s.titleEn}</div>
             </td>
             <td class="py-3 px-4 text-slate-700">${typeLabels[state.lang][s.type] || s.type}</td>
@@ -801,8 +864,16 @@
 
     function openModal(idx) {
       if (idx < 0 || idx >= state.filtered.length) return;
-      state.activeModalIndex = idx;
       const s = state.filtered[idx];
+      if (!s) return;
+
+      // Opening a new story marks it as read and immediately returns it to normal order.
+      if (markNewStoryAsRead(s.id)) {
+        sortStoriesWithNewFirst(state.filtered);
+        idx = state.filtered.findIndex(story => Number(story.id) === Number(s.id));
+        render();
+      }
+      state.activeModalIndex = idx;
       const isEn = state.lang === "en";
       document.getElementById("modalBadge").textContent = `#${String(s.id).padStart(2, "0")} · ${typeLabels[state.lang][s.type] || s.type}`;
       document.getElementById("modalTiming").textContent = s.timing;
@@ -957,6 +1028,7 @@
           }
         }
         state.stories = Array.from(byId.values()).sort((a, b) => a.id - b.id);
+        registerNewStories(state.stories);
         applyFilters();
         if (!silent) {
           showToast(state.lang === "en"
